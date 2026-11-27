@@ -9,7 +9,7 @@ Source : [311 Service Requests from 2020 to Present](https://data.cityofnewyork.
 - [x] Étape 1 — Extraction mensuelle fiable depuis l'API
 - [x] Étape 2 — Nettoyage et passage en Parquet
 - [x] Étape 3 — Chargement PostgreSQL
-- [ ] Étape 4 — Analyses SQL
+- [x] Étape 4 — Analyses SQL
 - [ ] Étape 5 — Tableau de bord
 
 ## Étape 1 — Extraction
@@ -63,6 +63,20 @@ clean/mois=AAAA-MM/demandes.parquet ──> préparer ──> BEGIN
 - Un mois rechargé remplace l'ancien (idempotent) ; un chargement qui échoue ne modifie rien (transaction).
 - 300 000 lignes chargées en 6 à 7 secondes avec `COPY`.
 
+## Étape 4 — Analyses SQL
+
+Vues d'analyse (`sql/vues.sql`), lues directement par le tableau de bord :
+
+| Vue | Question métier | Technique SQL |
+|---|---|---|
+| `v_volume_mensuel` | Quelles catégories augmentent ? | `LAG`, part du mois avec `SUM() OVER` |
+| `v_top_plaintes_arrondissement` | Que signale-t-on le plus dans chaque arrondissement ? | `ROW_NUMBER` + départage |
+| `v_delais_resolution` | Combien de temps pour traiter une plainte ? | Médiane et 90e centile (`PERCENTILE_CONT`) |
+| `v_bruit_heure_jour` | Quand le bruit est-il signalé ? | Agrégat jour × heure (carte de chaleur) |
+| `v_volume_quotidien` | Quelle tendance de fond ? | Moyenne mobile 7 jours (`ROWS BETWEEN`) |
+| `v_retards_30j` | Quelle part reste sans réponse après 30 jours ? | `COUNT(*) FILTER` |
+| `v_qualite_mensuelle` | Que les analyses ne voient-elles pas ? | Taux de valeurs manquantes |
+
 ## Installation
 
 ```bash
@@ -78,6 +92,7 @@ python -m src.extract --annee 2026 --mois 10   # un mois précis
 python -m src.extract                          # par défaut : le mois précédent
 python -m src.transform --annee 2026 --mois 10 # nettoyage du mois
 python -m src.load --annee 2026 --mois 10      # chargement PostgreSQL
+python -m src.analyses                         # vues d'analyse + résumé
 pytest                                         # tests
 ```
 
