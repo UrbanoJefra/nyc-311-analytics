@@ -7,7 +7,7 @@ Source : [311 Service Requests from 2020 to Present](https://data.cityofnewyork.
 ## Avancement
 
 - [x] Étape 1 — Extraction mensuelle fiable depuis l'API
-- [ ] Étape 2 — Nettoyage et passage en Parquet
+- [x] Étape 2 — Nettoyage et passage en Parquet
 - [ ] Étape 3 — Chargement PostgreSQL
 - [ ] Étape 4 — Analyses SQL
 - [ ] Étape 5 — Tableau de bord
@@ -28,6 +28,26 @@ API Socrata ──> compter ──> pages de 50 000 (tri par unique_key) ──>
 | Idempotence | Écriture dans un dossier temporaire puis remplacement du mois |
 | Traçabilité | `_manifeste.json` : période, date d'extraction, lignes annoncées et reçues |
 
+## Étape 2 — Nettoyage
+
+```
+data/raw/nyc311/mois=AAAA-MM/*.json ──> lire ──> nettoyer ──> valider ──┬──> data/clean/nyc311/mois=AAAA-MM/demandes.parquet
+                                                                        └──> data/rejected/nyc311/mois=AAAA-MM/rejets.parquet
+```
+
+| Règle | Traitement |
+|---|---|
+| Champ absent du JSON | Colonne garantie, valeur manquante |
+| Doublon de `unique_key` | Rejeté (première occurrence conservée) |
+| Date de création illisible, type ou identifiant manquant | Rejeté avec sa raison |
+| Clôture antérieure à la création | Conservé, signalé (`anomalie_cloture`), exclu du calcul de délai |
+| Code postal ZIP+4 ou invalide | Ramené à 5 chiffres, sinon vide |
+| Coordonnées hors de New York | Effacées |
+| Arrondissement `Unspecified` | Vide |
+| Centaines de types de plaintes | Regroupés en catégories : Bruit, Logement, Propreté, Voirie et stationnement, Autre |
+
+Colonnes ajoutées : `delai_resolution_h`, `categorie`, `jour`, `heure`, `jour_semaine`.
+
 ## Installation
 
 ```bash
@@ -41,6 +61,7 @@ cp .env.example .env    # ajouter le jeton NYC Open Data
 ```bash
 python -m src.extract --annee 2026 --mois 10   # un mois précis
 python -m src.extract                          # par défaut : le mois précédent
+python -m src.transform --annee 2026 --mois 10 # nettoyage du mois
 pytest                                         # tests
 ```
 
