@@ -8,7 +8,7 @@ Source : [311 Service Requests from 2020 to Present](https://data.cityofnewyork.
 
 - [x] Étape 1 — Extraction mensuelle fiable depuis l'API
 - [x] Étape 2 — Nettoyage et passage en Parquet
-- [ ] Étape 3 — Chargement PostgreSQL
+- [x] Étape 3 — Chargement PostgreSQL
 - [ ] Étape 4 — Analyses SQL
 - [ ] Étape 5 — Tableau de bord
 
@@ -48,6 +48,21 @@ data/raw/nyc311/mois=AAAA-MM/*.json ──> lire ──> nettoyer ──> valide
 
 Colonnes ajoutées : `delai_resolution_h`, `categorie`, `jour`, `heure`, `jour_semaine`.
 
+## Étape 3 — Chargement PostgreSQL
+
+```
+clean/mois=AAAA-MM/demandes.parquet ──> préparer ──> BEGIN
+                                                     DELETE du mois
+                                                     COPY (insertion en masse)
+                                                     contrôle : lignes en base = lignes envoyées
+                                                     journal nyc311.chargements
+                                                     COMMIT  (ou ROLLBACK si une étape échoue)
+```
+
+- Schéma `sql/schema.sql` : types exacts, clé primaire, contraintes `CHECK`, index sur les colonnes d'analyse.
+- Un mois rechargé remplace l'ancien (idempotent) ; un chargement qui échoue ne modifie rien (transaction).
+- 300 000 lignes chargées en 6 à 7 secondes avec `COPY`.
+
 ## Installation
 
 ```bash
@@ -62,6 +77,7 @@ cp .env.example .env    # ajouter le jeton NYC Open Data
 python -m src.extract --annee 2026 --mois 10   # un mois précis
 python -m src.extract                          # par défaut : le mois précédent
 python -m src.transform --annee 2026 --mois 10 # nettoyage du mois
+python -m src.load --annee 2026 --mois 10      # chargement PostgreSQL
 pytest                                         # tests
 ```
 
