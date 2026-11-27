@@ -60,3 +60,13 @@ def test_les_mois_sont_independants(conn):
     ld.charger_mois(conn, demandes(40, debut=1000), date(2026, 11, 1))
     ld.charger_mois(conn, demandes(30), date(2026, 10, 1))
     assert compter(conn) == 70
+
+
+def test_evolution_non_calculee_si_un_mois_manque(conn):
+    from pathlib import Path
+    ld.charger_mois(conn, demandes(100), date(2026, 8, 1))
+    ld.charger_mois(conn, demandes(50, debut=1000), date(2026, 10, 1))   # septembre absent
+    with conn, conn.cursor() as cur:
+        cur.execute((Path(ld.RACINE) / "sql" / "vues.sql").read_text())
+        cur.execute("SELECT evolution_pct FROM nyc311.v_volume_mensuel WHERE mois = '2026-10-01'")
+        assert cur.fetchone()[0] is None

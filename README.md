@@ -11,6 +11,7 @@ Source : [311 Service Requests from 2020 to Present](https://data.cityofnewyork.
 - [x] Étape 3 — Chargement PostgreSQL
 - [x] Étape 4 — Analyses SQL
 - [ ] Étape 5 — Tableau de bord
+- [x] Étape 6 — Automatisation et intégration continue
 
 ## Étape 1 — Extraction
 
@@ -76,6 +77,18 @@ Vues d'analyse (`sql/vues.sql`), lues directement par le tableau de bord :
 | `v_volume_quotidien` | Quelle tendance de fond ? | Moyenne mobile 7 jours (`ROWS BETWEEN`) |
 | `v_retards_30j` | Quelle part reste sans réponse après 30 jours ? | `COUNT(*) FILTER` |
 | `v_qualite_mensuelle` | Que les analyses ne voient-elles pas ? | Taux de valeurs manquantes |
+
+## Étape 6 — Automatisation
+
+```bash
+python -m src.pipeline                                   # retraite les 2 derniers mois terminés
+python -m src.pipeline --depuis 2026-01 --jusqua 2026-10 # rattrapage historique
+make test | make pipeline | make rattrapage DEPUIS=... JUSQUA=...
+```
+
+- **Fenêtre glissante** : les 2 derniers mois terminés sont retraités à chaque exécution, car des demandes récentes sont clôturées après coup. L'idempotence de chaque étape rend ce retraitement sans risque.
+- **Isolation des échecs** : un mois en erreur n'empêche pas les autres ; le pipeline se termine avec le code 1 et la liste des mois à relancer.
+- **Intégration continue** : `.github/workflows/tests.yml` lance les tests sur un PostgreSQL éphémère à chaque push.
 
 ## Installation
 

@@ -4,21 +4,30 @@
 -- =========================================================================
 
 -- 1. Volume mensuel par catégorie et évolution par rapport au mois précédent
+--    LAG prend la ligne précédente, pas forcément le mois précédent : si un mois
+--    manque, on ne calcule pas d'évolution plutôt que d'en afficher une fausse.
 CREATE OR REPLACE VIEW nyc311.v_volume_mensuel AS
 WITH mensuel AS (
     SELECT mois, categorie, COUNT(*) AS demandes
     FROM nyc311.demandes
     GROUP BY mois, categorie
+),
+avec_precedent AS (
+    SELECT *,
+           CASE WHEN LAG(mois) OVER w = mois - INTERVAL '1 month'
+                THEN LAG(demandes) OVER w END AS demandes_mois_precedent
+    FROM mensuel
+    WINDOW w AS (PARTITION BY categorie ORDER BY mois)
 )
 SELECT
     mois,
     categorie,
     demandes,
-    LAG(demandes) OVER (PARTITION BY categorie ORDER BY mois) AS demandes_mois_precedent,
-    ROUND(100.0 * (demandes - LAG(demandes) OVER (PARTITION BY categorie ORDER BY mois))
-          / NULLIF(LAG(demandes) OVER (PARTITION BY categorie ORDER BY mois), 0), 1) AS evolution_pct,
+    demandes_mois_precedent,
+    ROUND(100.0 * (demandes - demandes_mois_precedent) / NULLIF(demandes_mois_precedent, 0), 1)
+        AS evolution_pct,
     ROUND(100.0 * demandes / SUM(demandes) OVER (PARTITION BY mois), 1) AS part_du_mois_pct
-FROM mensuel;
+FROM avec_precedent;
 
 
 -- 2. Top 5 des types de plainte dans chaque arrondissement
